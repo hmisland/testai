@@ -1,0 +1,54 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_BROWSERS_PATH = "$pwd\pw-browsers"
+          python -m playwright install chromium
+
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_BROWSERS_PATH = "$pwd\pw-browsers"
+          pyinstaller --noconfirm --clean --windowed --name DeepSeekBrowserAutomation app.py
+
+      - name: Copy Playwright browsers
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist\DeepSeekBrowserAutomation\pw-browsers" | Out-Null
+          Copy-Item -Recurse "pw-browsers\*" "dist\DeepSeekBrowserAutomation\pw-browsers\"
+
+      - name: Create ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist\DeepSeekBrowserAutomation\*" -DestinationPath "DeepSeekBrowserAutomation-Windows.zip" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeepSeekBrowserAutomation-Windows
+          path: DeepSeekBrowserAutomation-Windows.zip
